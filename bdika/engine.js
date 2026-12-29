@@ -126,10 +126,12 @@ function shape(ps,w){if(!ps.length)return{x0:0,x1:0,y0:0,y1:0,parts:[],holes:[],
 const HEAD='שעטנזגץצ';
 // מדידות צורה לכל אות, ביחס לגובה הכתב H
 function geo(e,P,rf){const{d,w,h}=P,H=P.L.H,Q=H/3,W=e.x1-e.x0+1,K=e.y1-e.y0+1,m=new Uint8Array(W*K),g={};for(const a of e.z.ps)for(const c of a.p){const y=((c/w)|0)-e.y0,x=c%w-e.x0;if(y>=0&&y<K&&x>=0&&x<W)m[y*W+x]=1}
-  const row=y=>{y-=e.y0;let a=-1,b=-1,n=0;if(y>=0&&y<K)for(let x=0;x<W;x++)if(m[y*W+x]){if(a<0)a=x;b=x;n++}return{a,b,n}};
+  const row=y=>{y-=e.y0;let a=-1,b=-1,n=0,u=0,k=0;if(y>=0&&y<K)for(let x=0;x<W;x++)if(m[y*W+x]){if(a<0)a=x;b=x;n++;if(++k>u)u=k}else k=0;return{a,b,n,u}};
   const lvl=q=>{const v=q.filter(v=>v>=0).sort((a,b)=>a-b);return v.length?v[Math.floor(v.length*.5)]:-1};
   // גג: השורה הראשונה שרוחבה כרוחב קולמוס לפחות, סמוך לקו הגג
-  let t=Math.round(rf-Q),mx=0;for(let y=t;y<rf+Q*1.2;y++)mx=Math.max(mx,row(y).n);mx=Math.min(Q*.8,mx*.7);while(t<e.y1&&row(t).n<mx)t++;g.t=t;
+  let t=Math.round(rf-Q),mx=0;for(let y=t;y<rf+Q*1.2;y++)mx=Math.max(mx,row(y).u);mx=Math.min(Q*.8,mx*.7);while(t<e.y1&&row(t).u<mx)t++;g.t=t;
+  // עקב: כמה הגג בולט ימינה מאחורי הרגל
+  {let U=-1,D=1e9;for(let y=Math.round(t+Q*.1);y<=t+Q*.9;y++)U=Math.max(U,row(y).b);for(let y=Math.round(t+Q*1.15);y<=t+Q*1.9;y++){const b=row(y).b;if(b>=0)D=Math.min(D,b)}g.heel=D<1e9?(U-D)/H:0}
   g.len=(e.y1+1-t)/H;const bd=[];for(let y=Math.round(t+Q*.3);y<t+Q*.9;y++)bd.push(row(y));g.wd=bd.length?Math.max(...bd.map(r=>r.b-r.a+1))/H:0;
   // עיגול פינה: כמה חסר בריבוע הפינה הימנית
   const corner=(y0,y1,dir)=>{const s=Math.max(3,Math.round(H*.3));let R=-1;const near=[];for(let q=0;q<s;q++){const r=row(dir>0?y0+q:y1-q);near.push(r.b)}const o=[...near].sort((a,b)=>b-a);R=o[Math.floor(s*.25)];let mis=0;near.forEach((b,q)=>mis+=Math.max(0,R-Math.max(b,R-s)));return mis/s/s};
@@ -141,7 +143,7 @@ function geo(e,P,rf){const{d,w,h}=P,H=P.L.H,Q=H/3,W=e.x1-e.x0+1,K=e.y1-e.y0+1,m=
   const comps=T=>{const v=new Uint8Array(BW*BH),out=[];for(let i=0;i<BW*BH;i++){if(v[i])continue;const c=(Y0+(i/BW|0))*w+X0+i%BW;if(d[c]<T)continue;let n=0,o=0;const st=[i],px=[];v[i]=1;while(st.length){const k=st.pop(),x=k%BW,y=k/BW|0;px.push(k);n++;if(own.has((Y0+y)*w+X0+x))o++;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const X=x+a,Y=y+b;if(X>=0&&Y>=0&&X<BW&&Y<BH&&!v[Y*BW+X]&&d[(Y0+Y)*w+X0+X]>=T){v[Y*BW+X]=1;st.push(Y*BW+X)}}}out.push({n,o,px})}return out};
   g.lk=0;const two='הק'.includes(e.c);for(const T of[25,40,60,80,100,120,140,160,180,200,220]){const all=comps(T);
     if(two){const m=all.reduce((p,q)=>!p||q.o>p.o?q:p,null),lx=e.x0+W*.55-X0,ly=t+Q*1.25-Y0;if(all.some(q=>q!==m&&q.px.filter(k=>k%BW<lx&&(k/BW|0)>ly).length>Q*Q*.05)){break}}
-    else if(all.filter(q=>q.o>Q*Q*.3).length>1)break;g.lk=T}
+    else if(all.filter(q=>q.o>Q*Q*.3&&(q.o>Q*Q*3||q.px.some(k=>(k/BW|0)+Y0>t-H*.05))).length>1)break;g.lk=T}
   // חללים סגורים וכתמים זרים בתוך האות
   g.sp=0;const all=comps(120).sort((a,b)=>b.n-a.n);for(const q of all.slice(1)){if(q.n<Math.max(4,Q*Q*.012))continue;let x=0,y=0;for(const k of q.px){x+=k%BW;y+=k/BW|0}x=X0+x/q.n;y=Y0+y/q.n;const edge=q.px.some(k=>k%BW===0||k%BW===BW-1||(k/BW|0)===BH-1);if(edge||y<t+Q*1.1)continue;if(q.n>g.sp){g.sp=q.n;g.sx=x;g.sy=y}}g.sp/=Q*Q;
   // סגירות: האם אור מבפנים יוצא החוצה
@@ -156,6 +158,8 @@ function bridge(a,b,P,ow){const{d,w,h}=P,H=P.L.H,x0=Math.max(0,Math.min(a.x0,b.x
   for(let T=255;T>0;T--){const q=bk[T];while(q.length){const i=q.pop();if(lev[i]!==T)continue;if(co[i]===2){const pt=[];for(let k=i;k>=0;k=from[k])pt.push(k);let mv=256,ib=0;for(const k of pt)mv=Math.min(mv,D[k]);while(ib<pt.length&&o[pt[ib]]===2)ib++;let m=i,bd=1e9;pt.forEach((k,n)=>{if(D[k]<=mv+3&&Math.abs(n-ib)<bd){bd=Math.abs(n-ib);m=k}});return{v:Math.min(T,mv),x:x0+m%W,y:y0+(m/W|0)}}
     const x=i%W,y=i/W|0;for(let p=-1;p<2;p++)for(let r=-1;r<2;r++){const X=x+p,Y=y+r;if(X<0||Y<0||X>=W||Y>=K)continue;const j=Y*W+X;if(o[j]===3)continue;const n=Math.min(T,D[j]);if(n>lev[j]){lev[j]=n;from[j]=i;bk[n].push(j)}}}}return{v:0,x:0,y:0}}
 const DOUBT=130; // מכאן ומעלה העין מסופקת אם יש נגיעה. מתחת לזה רואים קלף נקי
+// המקום המדויק של ניתוק: הנקודה שבין שני החלקים, ולא אמצע החלק
+function cutAt(e,P,T){const{d,w}=P,H=P.L.H,q=shape(strong(e.z.ps,d,T),w).parts.filter(p=>p.n>H*H*.02).sort((a,b)=>b.n-a.n);if(q.length<2)return null;let g=1e9,x=0,y=0;for(const p of q.slice(1,3))for(const[a,b]of p.pts)for(const[c,f]of q[0].pts){const k=Math.hypot(a-c,b-f);if(k<g){g=k;x=(a+c)/2;y=(b+f)/2}}return{g,x,y,low:Math.max(...q[1].pts.map(p=>p[1]))}}
 const W0=e=>e.x1-e.x0;
 function analyse(P,txtSp,opt={}){ // P={S,L,w}; txtSp עם רווחים
   const{S,L,w,h,d}=P,H=L.H,DK=175,lowres=H<28,txt=txtSp.replace(/ /g,''),brk=new Set();{let n=0;for(const c of txtSp)if(c===' ')brk.add(n);else n++}
@@ -175,14 +179,17 @@ function analyse(P,txtSp,opt={}){ // P={S,L,w}; txtSp עם רווחים
   const extra=F.filter(f=>f.k==='x'&&(f.area>H*H*.1||f.area>H*H*.045&&f.pl>.6&&f.y1-f.y0>H*.3)&&inside(f)&&!(A.from>0&&f.at<=A.from&&inkBefore)&&!(A.to<txt.length&&f.at>=A.to&&inkAfter)).map(f=>{const prev=at[f.at-1],next=at[f.at],cs=new Set([prev,next].filter(Boolean).flatMap(q=>q.z.ps.map(p=>p.cc)));return{...f,prev,next,weak:f.area<=H*H*.1||f.area<H*H*.35&&f.ccs.every(c=>cs.has(c))}});
   // האם שני חלקים מתחברים בדיו בהיר יותר (קו דק שהצילום טשטש)
   const joined=e=>{const W=e.x1-e.x0+3,K=e.y1-e.y0+3,m=new Uint8Array(W*K);for(let y=e.y0-1;y<=e.y1+1;y++)for(let x=e.x0-1;x<=e.x1+1;x++)if(x>=0&&y>=0&&x<w&&y<h&&d[y*w+x]>60)m[(y-e.y0+1)*W+x-e.x0+1]=1;const C=ccs(m,W,K);const big=e.parts.filter(p=>p.n>Math.max(3,H*H*.008));const idx=p=>{const c=(p[1]-e.y0+1)*W+p[0]-e.x0+1;return C.findIndex(q=>q.p.includes(c))};const k=idx(big[0].pts[0]);return big.every(p=>idx(p.pts[p.pts.length>>1])===k)};
+  const HL0=Math.max(.05,1.5/H);for(const e of lets)e.g=geo(e,P,L.lines[e.line].roof((e.x0+e.x1)/2));
   // בדיקות לכל אות
   for(const e of lets){const two='הק'.includes(e.c),big=e.parts.filter(p=>p.n>Math.max(3,H*H*.035));
     if(e.p<.12){note(e,'swap',e.pa>.6?`נראית כמו ${e.alt} ולא כמו ${e.c}`:'האות לא זוהתה בוודאות',e.pa>.6?3:2)}
-    else if(e.pa>e.p)note(e,'swap',`נראית יותר כמו ${e.alt} מאשר ${e.c}`,3)
+    else if(e.pa>e.p){const vz=e.c==='ו'&&e.alt==='ז';if(vz&&e.p>=.2){if(e.g.heel>=HL0)note(e,'swap','הראש בולט משני הצדדים, נראית כמו ז',3)}
+      else if(e.c==='ר'&&e.alt==='ד'&&e.g.heel<HL0&&e.p>=.12)note(e,'swap','הפינה מאחור קצת מרובעת, חשש דומה ל־ד',lowres?1:2);
+      else note(e,'swap',`נראית יותר כמו ${e.alt} מאשר ${e.c}`,lowres&&e.p>=.2?2:3)}
     else if(e.pa>.3)note(e,'shape',`דומה קצת ל־${e.alt}`,1);
-    if(two){if(big.length<2){const st=strong(e.z.ps,d,DK),q=st.length?shape(st,w).parts.filter(p=>p.n>Math.max(2,H*H*.02)).length:0;if(q>1){if(!lowres)note(e,'in','הרגל השמאלית כמעט נוגעת בגג',2,e.x0+(e.x1-e.x0)*.2,e.y0+(e.y1-e.y0)*.45)}else note(e,'in','הרגל השמאלית נראית מחוברת לגג',3,e.x0+(e.x1-e.x0)*.2,e.y0+(e.y1-e.y0)*.45)}
+    if(two){if(big.length<2){const st=strong(e.z.ps,d,DK),q=st.length?shape(st,w).parts.filter(p=>p.n>Math.max(2,H*H*.02)).length:0;if(q>1){if(!lowres)note(e,'in','הרגל השמאלית כמעט נוגעת בגג',2,e.x0+(e.x1-e.x0)*.2,e.y0+(e.y1-e.y0)*.45)}else if(!lowres||e.g.lk>=60)note(e,'in',lowres&&e.g.lk<140?'הרגל השמאלית כמעט נוגעת בגג':'הרגל השמאלית נראית מחוברת לגג',lowres&&e.g.lk<140?2:3,e.x0+(e.x1-e.x0)*.2,e.y0+(e.y1-e.y0)*.45)}
       else{const b=[...big].sort((p,q)=>q.n-p.n);let g=1e9,gx,gy;for(const[x,y]of b[1].pts)for(const[X,Y]of b[0].pts){const d=Math.hypot(Math.max(0,Math.abs(x-X)-1),Math.max(0,Math.abs(y-Y)-1));if(d<g){g=d;gx=(x+X)/2;gy=(y+Y)/2}}if(!lowres&&g<H*.07)note(e,'in','הרגל השמאלית קרובה מאוד לגג, לבדוק על הקלף',2,gx,gy)}}
-    else if(big.length>1&&!e.z.part&&!joined(e)){const b=[...big].sort((p,q)=>q.n-p.n)[1];if(!lowres||b.n>H*H*.1)note(e,'cut','חשש הפסק: חלק מהאות נראה מנותק',lowres?2:3,b.x,b.y)}
+    else if(big.length>1&&!e.z.part&&!joined(e)){const b=[...big].sort((p,q)=>q.n-p.n)[1];const q=cutAt(e,P,0)||b,up=q.low!==undefined&&q.low<e.g.t-H*.05&&q.g>H*.08;if(!up&&(!lowres||b.n>H*H*.1)&&!(lowres&&e.g.lk>=60))note(e,'cut','חשש הפסק: יש רווח בין שני חלקי האות',lowres&&e.g.lk>0?2:3,q.x,q.y)}
     if(e.c==='ל'){let f=e.z.ps.flatMap(a=>[...a.p]).reduce((m,c)=>{const y=(c/w)|0;m[y]=(m[y]||0)+1;return m},{}),top=e.y0;while(top<e.y1&&(f[top]||0)<H*.42)top++;e.neck=(top-e.y0)/H;
       if(e.neck<.4){const xa=Math.max(0,Math.round(e.x0-H*.7)),xb=Math.min(w-1,Math.round(e.x0+H*.6)),ya=Math.max(0,Math.round(top-H*1.3)),W=xb-xa+1,vis=new Uint8Array(W*(top-ya+2)),st=[];for(let x=xa;x<=xb;x++)if(d[top*w+x]>60)st.push([x,top]);let my=top;
         while(st.length){const[x,y]=st.pop();if(x<xa||x>xb||y<ya||y>top)continue;const k=(y-ya)*W+x-xa;if(vis[k]||d[y*w+x]<=60)continue;vis[k]=1;if(y<my)my=y;for(let q=-1;q<2;q++)for(let p=-1;p<2;p++)st.push([x+p,y+q])}
@@ -190,8 +197,9 @@ function analyse(P,txtSp,opt={}){ // P={S,L,w}; txtSp עם רווחים
     const hl=e.holes.filter(h=>h.n>=Math.max(1,H*H*(lowres?.002:.007))&&(lowres||h.px.some(([x,y])=>d[y*w+x]<70))),main=hl.reduce((a,h)=>h.n>(a?.n||0)?h:a,null);
     if(e.c==='ם'||e.c==='ס'){if(!hl.length&&!e.z.part&&!lowres)note(e,'in','האות לא נראית סתומה, או שהחלל התמלא',2)}
     else{const sh=hl.length?shape(strong(e.z.ps,d,DK),w).holes:[];for(const h of hl){const firm=h.n>=Math.max(2,H*H*.012)&&sh.some(q=>Math.hypot(q.x-h.x,q.y-h.y)<H*.2&&q.n<H*H*.3);if(!firm&&lowres)continue;const t={א:'יו״ד האל״ף נוגעת בגוף גם מחוץ למקום הדיבוק',ש:'ראשי השי״ן נוגעים זה בזה',ע:'ראשי העי״ן נוגעים זה בזה',ט:'ראשי הטי״ת נוגעים זה בזה',צ:'ראשי הצד״י נוגעים זה בזה',ץ:'ראשי הצד״י נוגעים זה בזה',פ:'הנקודה שבתוך הפ״א נוגעת בגוף',ף:'הנקודה שבתוך הפ״א נוגעת בגוף',מ:'החרטום של המ״ם נוגע למטה'}[e.c]||'נגיעה בתוך האות';
-      const tag=h.y<L.lines[e.line].roof((e.x0+e.x1)/2)+H*.02;if(tag&&!'לא'.includes(e.c)){if(h.n>2)note(e,'tag','תגים נוגעים זה בזה',1,h.x,h.y)}else note(e,'in',t,firm?3:2,h.x,h.y);break}}
-    // תגים, הערה קלה
+      const tag=h.y<L.lines[e.line].roof((e.x0+e.x1)/2)+H*.02;if(tag&&!'לא'.includes(e.c)){if(h.n>2)note(e,'tag','תגים נוגעים זה בזה',1,h.x,h.y)}else note(e,'in',t,firm&&!lowres?3:2,h.x,h.y);break}}
+    if(lowres&&!'הק'.includes(e.c)&&e.g.lk===0&&e.g.sp>.1&&e.g.sp<=1&&!e.notes.some(n=>n.k==='cut'))note(e,'cut','חשש הפסק: יש רווח באמצע האות',2,e.g.sx,e.g.sy-H*.2);
+  // תגים, הערה קלה
     const rf=L.lines[e.line].roof((e.x0+e.x1)/2);let up=0;for(const a of e.z.ps)for(const c of a.p)if(((c/w)|0)<rf-H*.06)up++;{const K=e.y1-e.y0+1,rw=new Uint16Array(K);for(const a of e.z.ps)for(const c of a.p)rw[((c/w)|0)-e.y0]++;let t=0;while(t<K&&rw[t]<H*.42)t++;up=0;for(let y=0;y<t;y++)up+=rw[y]}e.up=up/H/H}
   for(const c of HEAD){const v=by[c]||[];if(v.length<3)continue;const m=med(v.map(e=>e.up));if(m>.02)for(const e of v)if(e.up<m*.15)note(e,'tag','ייתכן שחסרים תגים',1)}
   {const v=by['ל']||[];for(const e of v)if(e.neck<.3){e.notes=e.notes.filter(n=>n.k!=='swap');e.notes.unshift({k:'swap',sev:3,t:'לא נראה צוואר ללמ״ד'})}}
@@ -200,7 +208,7 @@ function analyse(P,txtSp,opt={}){ // P={S,L,w}; txtSp עם רווחים
   for(const c in by){const v=by[c];if(v.length<5)continue;for(const e of v)e.f=feat(e.z.ps,w,H,L.lines[e.line].roof((e.x0+e.x1)/2));const n=FW*FH,mu=new Float32Array(n);for(let i=0;i<n;i++)mu[i]=med(v.slice(0,41).map(e=>e.f[i]));
     v.forEach(e=>{let d=0;for(let i=0;i<n;i++)d+=Math.abs(e.f[i]-mu[i]);e.dist=d});const m=med(v.map(e=>e.dist)),mad=med(v.map(e=>Math.abs(e.dist-m)))||1;v.forEach(e=>{e.odd=(e.dist-m)/mad;if(e.odd>9&&!e.notes.length&&!'דרהתלאבכםח'.includes(e.c))note(e,'shape',`שונה מרוב האותיות ${c} בכתב הזה`,1);delete e.f})}
   // צורת האות: אורך רגל, פינות, חיבורים דקים. ההשוואה היא לאותה אות באותו כתב
-  if(!lowres){const ok=e=>e.g&&!e.z.part;for(const e of lets)e.g=geo(e,P,L.lines[e.line].roof((e.x0+e.x1)/2));
+  if(!lowres){const ok=e=>e.g&&!e.z.part;
     const mm=(c,k,def)=>{const v=(by[c]||[]).filter(ok).map(e=>e.g[k]);return v.length>=4?med(v):def},vav=mm('ו','len',.8),say=(e,t,sev,x,y,k='in')=>{e.notes=e.notes.filter(n=>n.k!=='shape');note(e,k,t,sev,x,y)};
     const cap={י:.5,ז:vav*1.04,ן:vav*1.65,ך:vav*1.65,ר:vav,ו:.8},rat=(c,k,def)=>{const m=mm(c,k,def);return e=>e.g[k]/m};
     const R={};for(const c of'יוזןךר')R[c]=rat(c,'len',cap[c]);const rw=rat('ר','wd',mm('ד','wd',.85)),nk=(()=>{const v=(by['ל']||[]).map(e=>e.neck);const m=v.length>=4?med(v):.62;return e=>e.neck/m})(),mt={};for(const c of'בכדרםס')mt[c]=[mm(c,'tr',c==='כ'||c==='ר'||c==='ס'?.15:.03),mm(c,'br',c==='כ'||c==='ס'?.15:.03)];const tv=mm('ת','dl',-.03);
@@ -216,15 +224,16 @@ function analyse(P,txtSp,opt={}){ // P={S,L,w}; txtSp עם רווחים
       const lo=k=>Math.log((e.z.pr[LET.indexOf(k)]+1e-6)/(e.z.pr[LET.indexOf(c)]+1e-6));
       if(c==='ב'||c==='ם'){const q=g.tr+g.br-mt[c][0]-mt[c][1],a=c==='ב'?'כ':'ס',l=lo(a);e.q=q;e.l=l;if(q>.15||l>-1.5&&q>.05)say(e,q>.3||l>0?`הפינות עגולות, נראית כמו ${a}`:`פינה קצת עגולה, חשש דומה ל־${a}`,q>.3||l>0?3:2,xr,g.br>g.tr?g.b-H*.1:g.t+H*.1)}
       if(c==='כ'){const q=g.br/(mt[c][1]||.1),u=g.tr/(mt[c][0]||.1),l=lo('ב');e.q=q;e.l=l;if(q<.36)say(e,u<.5||l>0?'הפינות מרובעות, נראית כמו ב':'יש זווית למטה, חשש דומה ל־ב',u<.5&&(q<.25||l>0)?3:2,xr,g.b-H*.1)}
-      if(c==='ד'){const q=g.tr-mt[c][0],l=lo('ר');e.q=q;e.l=l;if(q>.09&&l>-8||l>-1.5)say(e,q>.13||q>.09&&l>-1?'הפינה עגולה, נראית כמו ר':'הפינה קצת עגולה, חשש דומה ל־ר',q>.13||q>.09&&l>-1?3:2,xr,g.t+H*.1)}
+      if(c==='ד'){const q=g.tr-mt[c][0],l=lo('ר');e.q=q;e.l=l;if((g.heel<HL0||q>.11)&&(q>.09&&l>-8||l>-1.5))say(e,q>.13||q>.09&&l>-1?'הפינה מאחור עגולה ואין עקב, נראית כמו ר':'הפינה מאחור קצת עגולה, חשש דומה ל־ר',q>.13||q>.09&&l>-1?3:2,xr,g.t+H*.1)}
       if(c==='ר'){const q=g.tr/(mt[c][0]||.1),l=lo('ד');e.q=q;e.l=l;if(q<.45&&l>-8||l>-3)say(e,q<.2&&l>-3.5||q<.45&&l>-1||l>0?'הפינה מרובעת, נראית כמו ד':'הפינה קצת מרובעת, חשש דומה ל־ד',q<.2&&l>-3.5||q<.45&&l>-1||l>0?3:2,xr,g.t+H*.1)}
-      if('דרבכךוזיגנח'.includes(c)&&g.sp>0){const dr='דר'.includes(c);if(g.sx>e.x0&&g.sx<e.x1-H*.1)say(e,dr&&g.sp>.06?'יש דיו בתוך האות, נראית כמו ה':'נקודת דיו בתוך האות',dr&&g.sp>.06?3:2,g.sx,g.sy)}
+      if('דרבכךוזיגנח'.includes(c)&&g.sp>0&&g.sp<=.6){const dr='דר'.includes(c);if(g.sx>e.x0&&g.sx<e.x1-H*.1)say(e,dr&&g.sp>.06?'יש דיו בתוך האות, נראית כמו ה':'יש נקודת דיו בחלל האות',dr&&g.sp>.06?3:2,g.sx,g.sy)}
       if(c==='ג'&&g.h2>.022&&!e.notes.some(n=>n.k==='in'))say(e,'רגלי הגימ״ל נוגעות זו בזו',g.h2>.035?3:2,xm,g.t+H*.85);
       if((c==='ם'||c==='ס')&&g.li>.25&&g.h1<.05)say(e,g.h0<.05&&g.li>.5?'האות פתוחה, יש הפסק בדופן':'חשש הפסק בדופן האות',g.h0<.05&&g.li>.5?3:2,xm,hi);
       if('הק'.includes(c)){const had=e.notes.find(n=>n.k==='in');if(g.lk<60&&had&&!had.t.includes('על הקלף'))e.notes=e.notes.filter(n=>n!==had);if(g.lk<60&&had&&had.t.includes('על הקלף')){had.sev=1;had.t='הרגל השמאלית קרובה לגג, אבל רואים ביניהם קלף'}if(g.lk>=60){const s=g.lk>=140?3:2;e.notes=e.notes.filter(n=>n.k!=='in');note(e,'in',s===3?'הרגל השמאלית נוגעת בגג':'הרגל השמאלית כמעט נוגעת בגג, חשש נגיעה',s,had?.x??e.x0+W0(e)*.2,had?.y??g.t+H*.42)}}
-      else{const had=e.notes.find(n=>n.k==='cut');if(had&&g.lk>=25){had.sev=2;had.t='חיבור דק מאוד, חשש הפסק'}else if(!had&&e.parts.length>1&&!joined(e)&&e.parts.some(p=>p!==e.parts.reduce((a,b)=>b.n>a.n?b:a)&&p.n>H*H*.008&&p.y>g.t+H*.1))note(e,'cut','חשש הפסק: חלק קטן מהאות נראה מנותק',2,xm,hi);else if(!had&&g.lk===0&&e.parts.length>1&&g.sp===0)note(e,'cut','חשש הפסק: חלק מהאות נראה מנותק',2,xm,hi)}}}
+      else{const had=e.notes.find(n=>n.k==='cut');if(had&&g.lk>=25){had.sev=g.lk>=90?1:2;had.t='החיבור דק מאוד, חשש הפסק';const q=cutAt(e,P,g.lk+25);if(q){had.x=q.x;had.y=q.y}}else if(!had&&e.parts.length>1&&!joined(e)&&e.parts.some(p=>p!==e.parts.reduce((a,b)=>b.n>a.n?b:a)&&p.n>H*H*.008&&p.y>g.t+H*.1)){const q=cutAt(e,P,60)||{x:xm,y:hi};note(e,'cut','חשש הפסק: יש רווח בתוך האות',2,q.x,q.y)}else if(!had&&g.lk===0&&e.parts.length>1&&g.sp===0){const q=cutAt(e,P,60)||{x:xm,y:hi};note(e,'cut','חשש הפסק: יש רווח בתוך האות',2,q.x,q.y)}}}}
   // אזור לא חד: אות שרוב דיו שלה דהוי בשוליים. שם ממתנים את ההערות.
   if(!lowres){for(const e of lets){let m=0,k=0;for(let y=Math.max(0,e.y0-2);y<=Math.min(h-1,e.y1+2);y++)for(let x=Math.max(0,e.x0-2);x<=Math.min(w-1,e.x1+2);x++){const v=d[y*w+x];if(v>=170)k++;else if(v>45)m++}e.blur=m/(k+1)}const mb=med(lets.map(e=>e.blur));for(const e of lets){e.soft=e.blur>Math.max(.75,mb*1.45);if(e.soft)for(const n of e.notes)if(n.k!=='swap'&&n.sev===3){n.sev=2;n.t+=' (הצילום לא חד כאן)'}}}
+  for(const e of lets){const v=e.notes.find(n=>n.cov);if(v)e.notes=[v]}
   // בין אות לאות
   // הרווח נמדד בגובה גוף האותיות, כדי שצוואר הלמ״ד או רגל ארוכה לא יטעו
   const body=(a,b)=>{const rf=L.lines[a.line].roof((a.x0+b.x1)/2),lo=rf+H*.05,hi=rf+H*.95;let l=1e9,r=-1e9;for(const q of a.z.ps)for(const c of q.p){const y=(c/w)|0;if(y>=lo&&y<=hi&&c%w<l)l=c%w}for(const q of b.z.ps)for(const c of q.p){const y=(c/w)|0;if(y>=lo&&y<=hi&&c%w>r)r=c%w}return l-r-1};
@@ -326,4 +335,4 @@ function stitch(imgs,cls){const A=imgs.map((d,i)=>{const t=textArea(d.g,d.w,d.h,
       let r=0;for(let i=1;i<R;i++)if(D[(L-1)*R+i]<D[(L-1)*R+r])r=i;for(let l=L-1;l>=0;l--){for(let q=0;q<Q;q++){const i=at(l,q),nw=neg?q<q0+r:q>=q0+r;if(nw?N[i]>=0:M[i]<0)M[i]=N[i]}if(l){let b=r;for(const z of[r-1,r+1])if(z>=0&&z<R&&D[(l-1)*R+z]<D[(l-1)*R+b])b=z;r=b}}}
     const o=new Uint8Array(W*K);for(let i=0;i<o.length;i++)o[i]=M[i]<0?235:Math.max(0,Math.min(255,M[i]));res.push({ids:grp,g:o,w:W,h:K,links:ed.filter(e=>grp.includes(e.i)).map(e=>[e.i,e.j,e.n,e.nl])})}
   return res}
-if(typeof module!=='undefined')module.exports={paper,bridge,stitch,textArea,letters,link,LET,FW,FH,toBin,rot90,skew,shear,layout,feat,net,spans,tone,align,price,analyse,decode,findPage,prepare,read,columns,shape,gap,med};
+if(typeof module!=='undefined')module.exports={geo,paper,bridge,stitch,textArea,letters,link,LET,FW,FH,toBin,rot90,skew,shear,layout,feat,net,spans,tone,align,price,analyse,decode,findPage,prepare,read,columns,shape,gap,med};
