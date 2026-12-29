@@ -96,8 +96,15 @@ function layout(b,w,h,Hf){ // -> {H, lines:[{atoms}], cross}
       parts.forEach((q,k)=>{if(q.length){const o=box(q,w);o.cc=a.cc;o.part=1;out.push(o)}})}
     L.atoms=out.sort((a,c)=>(c.x0+c.x1)-(a.x0+a.x1));}
   return{H,lines:lines.filter(L=>L.atoms.length),cross}}
+// אות מתוחה (ת, ה, ד, ר, ל רחבות): מקפלים את הקטע הישר של הגג לפני הקריאה, כדי שהאות תיראה כמו אות רגילה
+function fold(ps,w,H,x0,x1){const W=x1-x0+1,a=new Int32Array(W).fill(1e9),b=new Int32Array(W).fill(-1),n=new Int32Array(W);
+  for(const q of ps)for(const c of q.p){const x=c%w-x0,y=c/w|0;n[x]++;if(y<a[x])a[x]=y;if(y>b[x])b[x]=y}
+  let B=0,E=-1;for(let i=0,s=-1;i<=W;i++){const bar=i<W&&n[i]>0&&b[i]-a[i]<H*.5&&n[i]>(b[i]-a[i]+1)*.7;if(bar){if(s<0)s=i}else if(s>=0){if(i-s>E-B)B=s,E=i;s=-1}}
+  const cut=Math.min(E-B-H*.5,W-H*1.15)|0;if(E-B<H||cut<H*.3)return null;const m=(B+E)>>1,L=m-(cut>>1),R=L+cut,dy=Math.round((a[Math.min(W-1,R)]+b[Math.min(W-1,R)]-a[L]-b[L])/2),out=[];
+  for(const q of ps)for(const c of q.p){const x=c%w-x0,y=c/w|0;if(x>=L&&x<R)continue;out.push(x<L?[x,y]:[x-cut,y-dy])}return{pts:out,W:W-cut,dy}}
 function feat(ps,w,H,roof){ // תמונת אות מנורמלת לפי גובה הכתב
   let x0=1e9,x1=-1;for(const a of ps){x0=Math.min(x0,a.x0);x1=Math.max(x1,a.x1)}
+  const F=x1-x0+1>H*1.8?fold(ps,w,H,x0,x1):null;if(F){const pw=F.W+2,o=[];for(const[x,y]of F.pts)if(y>=0)o.push(y*pw+x);return feat([{p:o,x0:0,x1:F.W-1}],pw,H,roof)}
   const s=16/H,W=(x1-x0+1),sx=Math.min(s,(FW-2)/W),cx=(x0+x1+1)/2,f=new Float32Array(FW*FH+2),q=Math.max(1,Math.ceil(s*1.01));
   const y0=roof-H*.6;for(const a of ps)for(const c of a.p){const u0=((c%w)-cx)*sx+FW/2,v0=(((c/w)|0)-y0)*s,u1=u0+sx,v1=v0+s;
     for(let v=Math.max(0,Math.floor(v0));v<Math.min(FH,v1);v++)for(let u=Math.max(0,Math.floor(u0));u<Math.min(FW,u1);u++)f[v*FW+u]+=Math.max(0,Math.min(u+1,u1)-Math.max(u,u0))*Math.max(0,Math.min(v+1,v1)-Math.max(v,v0))}
@@ -176,10 +183,21 @@ const DOUBT=130; // מכאן ומעלה העין מסופקת אם יש נגיע
 // המקום המדויק של ניתוק: הנקודה שבין שני החלקים, ולא אמצע החלק
 function cutAt(e,P,T){const{d,w}=P,H=P.L.H,q=shape(strong(e.z.ps,d,T),w).parts.filter(p=>p.n>H*H*.02).sort((a,b)=>b.n-a.n);if(q.length<2)return null;let g=1e9,x=0,y=0;for(const p of q.slice(1,3))for(const[a,b]of p.pts)for(const[c,f]of q[0].pts){const k=Math.hypot(a-c,b-f);if(k<g){g=k;x=(a+c)/2;y=(b+f)/2}}return{g,x,y,low:Math.max(...q[1].pts.map(p=>p[1]))}}
 const W0=e=>e.x1-e.x0;
+// דיו שנשאר בלי אות הוא כמעט תמיד חלק מאות שנחתכה, או אות שזוהתה לא נכון. לפני שמעירים עליו מנסים להחזיר אותו למקום
+function mend(A,S,P,txt,cls){const H=P.L.H,w=P.w,ops=A.ops,HH=H*H,Z=o=>o.z||S[o.i].k[o.n-1],Q=j=>LET.indexOf(txt[j]),ev=(ps,li)=>{const x0=Math.min(...ps.map(a=>a.x0)),x1=Math.max(...ps.map(a=>a.x1));return{ps,x0,x1,pr:cls(feat(ps,w,H,P.L.lines[li].roof((x0+x1)/2)))}},ar=ps=>ps.reduce((a,p)=>a+p.p.length,0);
+  for(let i=0;i<ops.length;i++){if(ops[i].t!=='x')continue;const li=S[ops[i].i].line;let e=i;while(e+1<ops.length&&ops[e+1].t==='x'&&S[ops[e+1].i].line===li)e++;
+    const run=ops.slice(i,e+1),ps=run.map(o=>S[o.i].k[0].ps[0]),a=ar(ps);if(a<HH*.03||run.length>6||ps.at(-1)&&Math.max(...ps.map(p=>p.x1))-Math.min(...ps.map(p=>p.x0))>H*6){i=e;continue}
+    const own=ev(ps,li),cand=[];
+    for(const k of[i-1,e+1]){const o=ops[k];if(!o)continue;if(o.t==='d'){const v=own.pr[Q(o.j)];if(a>HH*.12&&v>.05)cand.push({k,v:v+.2,z:own});continue}
+      if(o.t!=='m')continue;const z=Z(o),p=z.pr[Q(o.j)];if(p<.5&&own.pr[Q(o.j)]>.75)cand.push({k,v:own.pr[Q(o.j)],z:own});
+      if(S[o.i].line!==li)continue;const gapx=Math.max(own.x0-z.x1,z.x0-own.x1),same=ps.some(q=>z.ps.some(t=>t.cc===q.cc));if(gapx>H*.12&&!same)continue;
+      const c=ev([...ps,...z.ps].sort((u,v)=>v.x1-u.x1),li),v=c.pr[Q(o.j)],real=own.pr[27]<.1&&Math.max(...own.pr.slice(0,27))>.9&&a>HH*.12&&p>.9;
+      if(!real&&(v>=Math.max(.5,p*.8)||a<HH*.12&&same&&v>=p*.4&&v>.2))cand.push({k,v,z:c})}
+    cand.sort((x,y)=>y.v-x.v);if(cand.length){const c=cand[0],o=ops[c.k];if(o.t==='d'){ops[c.k]={t:'m',i:run[0].i,n:1,j:o.j,z:c.z}}else o.z=c.z;ops.splice(i,run.length);i=Math.max(-1,i-2)}else i=e}}
 function analyse(P,txtSp,opt={}){ // P={S,L,w}; txtSp עם רווחים
   const{S,L,w,h,d}=P,H=L.H,DK=175,lowres=H<28,txt=txtSp.replace(/ /g,''),brk=new Set();{let n=0;for(const c of txtSp)if(c===' ')brk.add(n);else n++}
-  const A=align(S,txt,H),lets=[],F=[],used=new Set();const add=(o)=>F.push(o);
-  A.ops.forEach((o,oi)=>{if(o.t==='m'){const s=S[o.i],z=s.k[o.n-1],q=LET.indexOf(txt[o.j]),g=shape(z.ps,w);let alt=0;for(let k=0;k<27;k++)if(k!==q&&z.pr[k]>(z.pr[alt===q?-1:alt]??0))alt=k;if(alt===q)alt=q?0:1;
+  const A=align(S,txt,H);if(P.cls)mend(A,S,P,txt,P.cls);const lets=[],F=[],used=new Set();const add=(o)=>F.push(o);
+  A.ops.forEach((o,oi)=>{if(o.t==='m'){const s=S[o.i],z=o.z||s.k[o.n-1],q=LET.indexOf(txt[o.j]),g=shape(z.ps,w);let alt=0;for(let k=0;k<27;k++)if(k!==q&&z.pr[k]>(z.pr[alt===q?-1:alt]??0))alt=k;if(alt===q)alt=q?0:1;
       const e={j:o.j,c:txt[o.j],line:s.line,z,...g,p:z.pr[q],alt:LET[alt],pa:z.pr[alt],notes:[]};lets.push(e)}});
   const by={};lets.forEach(e=>(by[e.c]??=[]).push(e));const yud=med((by['י']||[]).map(e=>e.x1-e.x0+1))||H*.45,at={};lets.forEach(e=>at[e.j]=e);
   const note=(e,k,t,sev,x,y)=>{e.notes.push({k,t,sev,x,y})};
@@ -298,7 +316,7 @@ function prepare(g,w,h,cls,fixed){let best=null;const b0=toBin(g,w,h);for(const 
   let L=lay(b,W,Hh);const gl={};const d=glare(G,b,tone(G,b,W,Hh),W,Hh,L.H,gl);
   // בתמונה גדולה הטשטוש בשולי האות אינו דיו: מפרידים שוב לפי כהות אמיתית
   if(L.H>=28){b=d.map(v=>v>110?1:0);L=lay(b,W,Hh)}
-  const S=spans(L,W,cls);price(S,L);return{gl:gl.at,g:G,d,b,w:W,h:Hh,L,S,rot:best.k,conf:best.sc}}
+  const S=spans(L,W,cls);price(S,L);return{cls,gl:gl.at,g:G,d,b,w:W,h:Hh,L,S,rot:best.k,conf:best.sc}}
 // קריאה חופשית, בלי נוסח: לזיהוי מספר העמוד בספר תורה
 function decode(P){const by={};P.S.forEach(s=>(by[s.line]??=[]).push(s));let out='';for(const k in by){const A=by[k],N=A.length,C=new Float32Array(N+1).fill(1e9),B=[];C[0]=0;for(let i=0;i<N;i++)A[i].k.forEach((z,q)=>{let m=0;for(let t=1;t<27;t++)if(z.c[t]<z.c[m])m=t;const j=i+q+1,c=C[i]+z.c[m]+.4;if(c<C[j]){C[j]=c;B[j]=[i,m]}});let j=N,o='';while(j){o=LET[B[j][1]]+o;j=B[j][0]}out+=o}return out}
 function findPage(str,pages,n=6){const want=new Map();for(let i=0;i+n<=str.length;i++){const g=str.slice(i,i+n);want.set(g,(want.get(g)||0)+1)}const sc=pages.map((t,i)=>{let c=0;const u=t.replace(/ /g,''),seen=new Set();for(let k=0;k+n<=u.length;k++){const g=u.slice(k,k+n);if(want.has(g)&&!seen.has(g)){seen.add(g);c++}}return[c,i]}).sort((a,b)=>b[0]-a[0]);return{page:sc[0][1],score:sc[0][0],next:sc[1]?.[0]||0}}
