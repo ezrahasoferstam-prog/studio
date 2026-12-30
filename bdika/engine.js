@@ -201,7 +201,10 @@ function mend(A,S,P,txt,cls){const H=P.L.H,w=P.w,ops=A.ops,HH=H*H,Z=o=>o.z||S[o.
     cand.sort((x,y)=>y.v-x.v);if(cand.length){const c=cand[0],o=ops[c.k];if(o.t==='d'){ops[c.k]={t:'m',i:run[0].i,n:1,j:o.j,z:c.z}}else o.z=c.z;ops.splice(i,run.length);i=Math.max(-1,i-2)}else i=e}}
 function analyse(P,txtSp,opt={}){ // P={S,L,w}; txtSp עם רווחים
   const{S,L,w,h,d}=P,H=L.H,DK=175,lowres=H<28,txt=txtSp.replace(/ /g,''),brk=new Set();{let n=0;for(const c of txtSp)if(c===' ')brk.add(n);else n++}
-  const A=align(S,txt,H);if(P.cls)mend(A,S,P,txt,P.cls);const lets=[],F=[],used=new Set();const add=(o)=>F.push(o);
+  const A=align(S,txt,H);if(P.cls)mend(A,S,P,txt,P.cls);
+  // אות שהותאמה לכתם רחוק (קצה הקלף) בזמן שלידה, בשורה, עומדת אותה אות ברורה: מחליפים ביניהם
+  A.ops.forEach((o,i)=>{if(o.t!=='m')return;const q=LET.indexOf(txt[o.j]),z=o.z||S[o.i].k[o.n-1];if(z.pr[q]>=.3)return;for(const v of[1,-1]){let k=i+v;while(A.ops[k]?.t==='x'&&A.ops[k+v]?.t==='x')k+=v;const x=A.ops[k],nb=A.ops[k+v];if(!x||x.t!=='x'||!nb||nb.t!=='m'||S[x.i].line===S[o.i].line||S[nb.i].line!==S[x.i].line)continue;const p=Array.from(S[x.i].k[0].pr);if(!(p[q]>.2&&p[q]>z.pr[q]&&p.slice(0,27).every(u=>u<=p[q])))continue;const old=o.i;o.i=x.i;o.n=1;delete o.z;x.i=old;return}});
+  const lets=[],F=[],used=new Set();const add=(o)=>F.push(o);
   A.ops.forEach((o,oi)=>{if(o.t==='m'){const s=S[o.i],z=o.z||s.k[o.n-1],q=LET.indexOf(txt[o.j]),g=shape(z.ps,w);let alt=0;for(let k=0;k<27;k++)if(k!==q&&z.pr[k]>(z.pr[alt===q?-1:alt]??0))alt=k;if(alt===q)alt=q?0:1;
       const e={j:o.j,c:txt[o.j],line:s.line,z,...g,p:z.pr[q],alt:LET[alt],pa:z.pr[alt],notes:[]};lets.push(e)}});
   const by={};lets.forEach(e=>(by[e.c]??=[]).push(e));const yud=med((by['י']||[]).map(e=>e.x1-e.x0+1))||H*.45,at={};lets.forEach(e=>at[e.j]=e);
@@ -230,10 +233,11 @@ function analyse(P,txtSp,opt={}){ // P={S,L,w}; txtSp עם רווחים
   const HL0=Math.max(.05,1.5/H);for(const e of lets)e.g=geo(e,P,L.lines[e.line].roof((e.x0+e.x1)/2));
   // בדיקות לכל אות
   for(const e of lets){const two='הק'.includes(e.c),big=e.parts.filter(p=>p.n>Math.max(3,H*H*.035));
-    if(e.p<.12){note(e,'swap',e.pa>.6?`נראית כמו ${e.alt} ולא כמו ${e.c}`:'האות לא זוהתה בוודאות',e.pa>.6?3:2)}
+    if(e.c==='ת'&&'הח'.includes(e.alt)&&e.g.lk>=200&&e.p<e.pa){/* רגל שמאל מחוברת היטב: זו ת׳, לא ה׳ */}
+    else if(e.p<.12){note(e,'swap',e.pa>.6?`נראית כמו ${e.alt} ולא כמו ${e.c}`:'האות לא זוהתה בוודאות',e.pa>.6?3:2)}
     else if(e.pa>e.p){const vz=e.c==='ו'&&e.alt==='ז';if(vz&&e.p>=.2){if(e.g.heel>=HL0)note(e,'swap','הראש בולט משני הצדדים, נראית כמו ז',3)}
       else if(e.c==='ר'&&e.alt==='ד'&&e.g.heel<HL0&&e.p>=.12)note(e,'swap','הפינה מאחור קצת מרובעת, חשש דומה ל־ד',lowres?1:2);
-      else note(e,'swap',`נראית יותר כמו ${e.alt} מאשר ${e.c}`,lowres&&e.p>=.2?2:3)}
+      else note(e,'swap',`נראית יותר כמו ${e.alt} מאשר ${e.c}`,e.p>=(lowres?.2:.3)?2:3)}
     else if(e.pa>.3)note(e,'shape',`דומה קצת ל־${e.alt}`,1);
     if(two){if(big.length<2){const st=strong(e.z.ps,d,DK),q=st.length?shape(st,w).parts.filter(p=>p.n>Math.max(2,H*H*.02)).length:0;if(q>1){if(!lowres)note(e,'in','הרגל השמאלית כמעט נוגעת בגג',2,e.x0+(e.x1-e.x0)*.2,e.y0+(e.y1-e.y0)*.45)}else if(!lowres||e.g.lk>=60)note(e,'in',lowres&&e.g.lk<140?'הרגל השמאלית כמעט נוגעת בגג':'הרגל השמאלית נראית מחוברת לגג',lowres&&e.g.lk<140?2:3,e.x0+(e.x1-e.x0)*.2,e.y0+(e.y1-e.y0)*.45)}
       else{const b=[...big].sort((p,q)=>q.n-p.n);let g=1e9,gx,gy;for(const[x,y]of b[1].pts)for(const[X,Y]of b[0].pts){const d=Math.hypot(Math.max(0,Math.abs(x-X)-1),Math.max(0,Math.abs(y-Y)-1));if(d<g){g=d;gx=(x+X)/2;gy=(y+Y)/2}}if(!lowres&&g<H*.07)note(e,'in','הרגל השמאלית קרובה מאוד לגג, לבדוק על הקלף',2,gx,gy)}}
@@ -271,7 +275,7 @@ function analyse(P,txtSp,opt={}){ // P={S,L,w}; txtSp עם רווחים
       if(c==='ן'&&r<.82)say(e,r<.74?'הרגל קצרה מדי, נראית כמו ז':'הרגל קצת קצרה, חשש דומה ל־ז',r<.74?3:2,xm,lg);
       if(c==='ך'&&r<.8)say(e,r<.72?'הרגל קצרה מדי, נראית כמו ר':'הרגל קצת קצרה, חשש דומה ל־ר',r<.72?3:2,xr,lg);
       if(c==='ר'){if(r<.78)say(e,'הרגל קצרה',r<.5?3:2,xr,lg);const q=rw(e);if(q<.7)say(e,q<.58?'הגג קצר מדי, נראית כמו ו':'הגג קצר, חשש דומה ל־ו',q<.58?3:2,xm,g.t+H*.15)}
-      if(c==='ל'){const q=nk(e);if(q<.72&&!e.notes.some(n=>n.t.includes('צוואר')))say(e,q<.55?'הצוואר קצר מדי':'הצוואר קצת קצר',q<.55?3:2,e.x0+H*.1,g.t-H*.15)}
+      if(c==='ל'){const q=nk(e);if(q<.72&&!(e.p>.97&&e.neck>=.2)&&!e.notes.some(n=>n.t.includes('צוואר')))say(e,q<.55?'הצוואר קצר מדי':'הצוואר קצת קצר',q<.55?3:2,e.x0+H*.1,g.t-H*.15)}
       if(c==='ת'){const q=g.dl-tv;if(q>.09)say(e,q>.22?'רגל ימין ארוכה מדי מרגל שמאל':'רגל ימין קצת ארוכה מרגל שמאל',q>.22?3:2,xr,lg)}
       const lo=k=>Math.log((e.z.pr[LET.indexOf(k)]+1e-6)/(e.z.pr[LET.indexOf(c)]+1e-6));
       if(c==='ב'||c==='ם'){const q=g.tr+g.br-mt[c][0]-mt[c][1],a=c==='ב'?'כ':'ס',l=lo(a);e.q=q;e.l=l;if(!(c==='ב'&&g.heelB>=Math.max(.07,1.5/H)&&q<=.3)&&(q>.15||l>-1.5&&q>.05))say(e,q>.3||l>0?`הפינות עגולות, נראית כמו ${a}`:`פינה קצת עגולה, חשש דומה ל־${a}`,q>.3||l>0?3:2,xr,g.br>g.tr?g.b-H*.1:g.t+H*.1)}
@@ -281,7 +285,7 @@ function analyse(P,txtSp,opt={}){ // P={S,L,w}; txtSp עם רווחים
       if('דרבכךוזיגנח'.includes(c)&&g.sp>0&&g.sp<=.6){const dr='דר'.includes(c);if(g.sx>e.x0&&g.sx<e.x1-H*.1)say(e,dr&&g.sp>.06?'יש דיו בתוך האות, נראית כמו ה':'יש נקודת דיו בחלל האות',dr&&g.sp>.06?3:2,g.sx,g.sy)}
       if(c==='ג'&&g.h2>.022&&!e.notes.some(n=>n.k==='in'))say(e,'רגלי הגימ״ל נוגעות זו בזו',g.h2>.035?3:2,xm,g.t+H*.85);
       if((c==='ם'||c==='ס')&&g.li>.25&&g.h1<.05)say(e,g.h0<.05&&g.li>.5?'האות פתוחה, יש הפסק בדופן':'חשש הפסק בדופן האות',g.h0<.05&&g.li>.5?3:2,xm,hi);
-      if('הק'.includes(c)){const had=e.notes.find(n=>n.k==='in');if(g.lk<60&&had&&!had.t.includes('על הקלף'))e.notes=e.notes.filter(n=>n!==had);if(g.lk<60&&had&&had.t.includes('על הקלף')){had.sev=1;had.t='הרגל השמאלית קרובה לגג, אבל רואים ביניהם קלף'}if(g.lk>=60&&g.lk<100){/* רואים קלף נקי בין הרגל לגג (הכרעות של עזרא) */e.notes=e.notes.filter(n=>n.k!=='in');note(e,'in','הרגל השמאלית קרובה לגג, אבל רואים ביניהם קלף',1,had?.x??e.x0+W0(e)*.2,had?.y??g.t+H*.42)}if(g.lk>=100){const s=g.lk>=140?3:2;e.notes=e.notes.filter(n=>n.k!=='in');note(e,'in',s===3?'הרגל השמאלית נוגעת בגג':'הרגל השמאלית כמעט נוגעת בגג, חשש נגיעה',s,had?.x??e.x0+W0(e)*.2,had?.y??g.t+H*.42)}}
+      if('הק'.includes(c)){const had=e.notes.find(n=>n.k==='in');if(g.lk<60&&had&&!had.t.includes('על הקלף'))e.notes=e.notes.filter(n=>n!==had);if(g.lk<60&&had&&had.t.includes('על הקלף')){had.sev=1;had.t='הרגל השמאלית קרובה לגג, אבל רואים ביניהם קלף'}if(g.lk>=60&&g.lk<=100){/* רואים קלף נקי בין הרגל לגג (הכרעות של עזרא) */e.notes=e.notes.filter(n=>n.k!=='in');note(e,'in','הרגל השמאלית קרובה לגג, אבל רואים ביניהם קלף',1,had?.x??e.x0+W0(e)*.2,had?.y??g.t+H*.42)}if(g.lk>100){const s=g.lk>=140?3:2;e.notes=e.notes.filter(n=>n.k!=='in');note(e,'in',s===3?'הרגל השמאלית נוגעת בגג':'הרגל השמאלית כמעט נוגעת בגג, חשש נגיעה',s,had?.x??e.x0+W0(e)*.2,had?.y??g.t+H*.42)}}
       else{const had=e.notes.find(n=>n.k==='cut');if(had&&g.lk>=25){had.sev=g.lk>=90?1:2;had.t='החיבור דק מאוד, חשש הפסק';const q=cutAt(e,P,g.lk+25);if(q){had.x=q.x;had.y=q.y}}else if(!had&&e.parts.length>1&&!joined(e)&&e.parts.some(p=>p!==e.parts.reduce((a,b)=>b.n>a.n?b:a)&&p.n>H*H*.008&&p.y>g.t+H*.1)){const q=cutAt(e,P,60)||{x:xm,y:hi};note(e,'cut','חשש הפסק: יש רווח בתוך האות',2,q.x,q.y)}else if(!had&&g.lk===0&&e.parts.length>1&&g.sp===0){const q=cutAt(e,P,60)||{x:xm,y:hi};note(e,'cut','חשש הפסק: יש רווח בתוך האות',2,q.x,q.y)}}}}
   // א: מהיכן יוצאת היו״ד התחתונה (נמדד בלבד. לפי עזרא המרחק עצמו לא חשוב, כל עוד צורת האות לא השתנתה)
   {const Q=[];for(const e of lets){if(e.c!=='א'||e.p<.3||P.gl&&P.gl(e.x0,e.y1)>.25||e.notes.some(n=>n.k==='swap'&&n.sev>1))continue;const X=new Set(e.z.ps.flatMap(p=>[...p.p])),rf=L.lines[e.line].roof((e.x0+e.x1)/2),W1=e.x1-e.x0+1,lim=e.x0+W1*.62,rows=[];let tip=1e9;
