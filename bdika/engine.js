@@ -72,7 +72,8 @@ function layout(b,w,h,Hf){ // -> {H, lines:[{atoms}], cross}
   const near=(y,x)=>{let k=0,b=1e9;for(let i=0;i<pk.length;i++){const e=Math.abs(pk[i]+oa(i,x)-y);if(e<b){b=e;k=i}}return k};
   const cross=[];let id=0;const add=(k,o,cc)=>{o.cc=cc;lines[k].atoms.push(o)};
   for(const c of C){if(c.p.length<Math.max(2,H*H*.006))continue;const cc=++id,hh=c.y1-c.y0+1;
-    if(c.x1-c.x0>H*25||hh>H*8)continue;
+    if(c.x1-c.x0>H*25||hh>H*8)continue;const bw=c.x1-c.x0+1;if(bw>H&&hh>H*1.2&&c.p.length>H*H*2.2&&c.p.length>bw*hh*.6&&(c.x0<H*.6||c.x1>w-H*.6||c.y0<H*.3||c.y1>h-H*.3))continue; // רקע כהה שמסביב לקלף, לא אות
+   
     const by={};const nc={};for(const p of c.p){const yy=(p/w)|0,k=nc[yy]??=near(yy,(c.x0+c.x1)/2);(by[k]??=[]).push(p)}
     const ks=Object.keys(by).filter(k=>by[k].length>H*H*.22);
     if(ks.length>1&&hh>H*1.7){for(const k of ks){const o=box(by[k],w);add(+k,o,cc)}const o=box(c.p,w);cross.push({x0:o.x0,x1:o.x1,y0:o.y0,y1:o.y1});}
@@ -282,11 +283,11 @@ function analyse(P,txtSp,opt={}){ // P={S,L,w}; txtSp עם רווחים
       if((c==='ם'||c==='ס')&&g.li>.25&&g.h1<.05)say(e,g.h0<.05&&g.li>.5?'האות פתוחה, יש הפסק בדופן':'חשש הפסק בדופן האות',g.h0<.05&&g.li>.5?3:2,xm,hi);
       if('הק'.includes(c)){const had=e.notes.find(n=>n.k==='in');if(g.lk<60&&had&&!had.t.includes('על הקלף'))e.notes=e.notes.filter(n=>n!==had);if(g.lk<60&&had&&had.t.includes('על הקלף')){had.sev=1;had.t='הרגל השמאלית קרובה לגג, אבל רואים ביניהם קלף'}if(g.lk>=60){const s=g.lk>=140?3:2;e.notes=e.notes.filter(n=>n.k!=='in');note(e,'in',s===3?'הרגל השמאלית נוגעת בגג':'הרגל השמאלית כמעט נוגעת בגג, חשש נגיעה',s,had?.x??e.x0+W0(e)*.2,had?.y??g.t+H*.42)}}
       else{const had=e.notes.find(n=>n.k==='cut');if(had&&g.lk>=25){had.sev=g.lk>=90?1:2;had.t='החיבור דק מאוד, חשש הפסק';const q=cutAt(e,P,g.lk+25);if(q){had.x=q.x;had.y=q.y}}else if(!had&&e.parts.length>1&&!joined(e)&&e.parts.some(p=>p!==e.parts.reduce((a,b)=>b.n>a.n?b:a)&&p.n>H*H*.008&&p.y>g.t+H*.1)){const q=cutAt(e,P,60)||{x:xm,y:hi};note(e,'cut','חשש הפסק: יש רווח בתוך האות',2,q.x,q.y)}else if(!had&&g.lk===0&&e.parts.length>1&&g.sp===0){const q=cutAt(e,P,60)||{x:xm,y:hi};note(e,'cut','חשש הפסק: יש רווח בתוך האות',2,q.x,q.y)}}}}
-  // א: מהיכן יוצאת היו״ד התחתונה (לפי עזרא: בערך ברבע הגוף. ממש מהפינה או קרוב לאמצע זה חשש בצורת האות)
+  // א: מהיכן יוצאת היו״ד התחתונה (נמדד בלבד. לפי עזרא המרחק עצמו לא חשוב, כל עוד צורת האות לא השתנתה)
   {const Q=[];for(const e of lets){if(e.c!=='א'||e.p<.3||P.gl&&P.gl(e.x0,e.y1)>.25||e.notes.some(n=>n.k==='swap'&&n.sev>1))continue;const X=new Set(e.z.ps.flatMap(p=>[...p.p])),rf=L.lines[e.line].roof((e.x0+e.x1)/2),W1=e.x1-e.x0+1,lim=e.x0+W1*.62,rows=[];let tip=1e9;
     for(let y=Math.round(rf-.1*H);y<=rf+.78*H;y++){let x=e.x0;while(x<=e.x1&&!X.has(y*w+x))x++;if(x>e.x1)continue;let q=x;while(X.has(y*w+q+1))q++;if(y<=rf+.4*H&&x<e.x0+W1*.5)tip=Math.min(tip,x);if((x+q)/2>lim&&!rows.length)continue;rows.push([q-x+1,x,q,y])}
     let k=0,b=null;rows.forEach((r,i)=>{if(r[3]<rf+.62*H&&r[0]>rows[k][0])k=i});for(let i=k;i<rows.length;i++)if(!b||rows[i][0]<b[0])b=rows[i];if(!b||tip>1e8||b[0]>H*.3||(b[1]+b[2])/2>lim)continue;/* המקום שבו הקו פוגש את הגוף, ולא תחתית הקו, כדי שקו נטוי לא יטעה */const t=rows.find((r,i)=>i>k&&r[3]<=b[3]&&r[0]<=b[0]+H*.09)||b,x=(t[1]+t[2])/2;Q.push([(x-tip)/W1,e,x,t[3]])}
-   const m=Q.length>7?med(Q.map(q=>q[0])):.11;for(const[v,e,x,y]of Q){e.yud=v;const c=v<(lowres?Math.min(.11,m-.045):.045);if(c||v>.42)e.notes.push({k:'shape',sev:2,t:c?'היו״ד התחתונה יוצאת ממש מהפינה':'היו״ד התחתונה קרובה לאמצע האות',x,y})}}
+   const m=Q.length>7?med(Q.map(q=>q[0])):.11;for(const[v,e,x,y]of Q){e.yud=v}}
   // אזור לא חד: אות שרוב דיו שלה דהוי בשוליים. שם ממתנים את ההערות.
   if(!lowres){for(const e of lets){let m=0,k=0;for(let y=Math.max(0,e.y0-2);y<=Math.min(h-1,e.y1+2);y++)for(let x=Math.max(0,e.x0-2);x<=Math.min(w-1,e.x1+2);x++){const v=d[y*w+x];if(v>=170)k++;else if(v>45)m++}e.blur=m/(k+1)}const mb=med(lets.map(e=>e.blur));for(const e of lets){e.soft=e.blur>Math.max(.75,mb*1.45);if(e.soft)for(const n of e.notes)if(n.k!=='swap'&&n.sev===3){n.sev=2;n.t+=' (הצילום לא חד כאן)'}}}
   for(const e of lets){const v=e.notes.find(n=>n.cov);if(v)e.notes=[v]}
@@ -321,6 +322,10 @@ function analyse(P,txtSp,opt={}){ // P={S,L,w}; txtSp עם רווחים
   let glared=0;if(P.gl)for(const e of lets)if(P.gl((e.x0+e.x1)/2,(e.y0+e.y1)/2)>.7){glared++;for(const n of e.notes)n.sev=Math.min(n.sev,n.k==='swap'&&e.p<.02&&e.pa>=.9?2:1)}
   // צילום קטן או מטושטש מדי: אפשר לסמוך רק על הנוסח, לא על צורת האותיות
   const lowq=lets.length>60&&(H<24||lets.filter(e=>e.p<.5).length>lets.length*.13);if(lowq){for(const e of lets)for(const n of e.notes)n.sev=Math.min(n.sev,n.k==='swap'&&e.p<.02&&e.pa>=.9?2:1);for(const p of pairs)p.sev=Math.min(p.sev,p.br>=LT||p.k==='touch'&&p.a&&p.br>=170?2:1);for(const p of pairs)if(p.ln&&p.sev>1)for(const e of[p.a,p.b])for(const n of e.notes)if(n.k==='swap')n.sev=1;for(const f of extra)f.weak=true}
+  // אות שהותאמה לסימן רחוק מהמילה שלה: בעצם לא רואים אותה. מראים את המקום שבו היא צריכה להיות
+  for(const e of lets){const q=at[e.j+1];if(!q||brk.has(e.j+1)||q.line!==e.line||e.p>.5||e.x0-q.x1<H*4)continue;const W=H*.45,y0=q.y0,y1=q.y1;e.x0=Math.round(q.x1+H*.15);e.x1=Math.round(e.x0+W);e.y0=y0;e.y1=y1;e.notes=[{k:'swap',sev:3,t:'האות לא נראית בצילום. חסרה, מכוסה או בהירה מאוד'}]}
+  // לא מעירים על חוסר דיוק שלא שינה את צורת האות (הכרעה של עזרא)
+  for(const e of lets)e.notes=e.notes.filter(n=>!(n.k==='shape'&&n.sev<2&&/^(דומה קצת|שונה מרוב)/.test(n.t))&&!(e.p>.97&&n.sev<3&&/^(הצוואר קצת קצר|רגל ימין קצת ארוכה מרגל שמאל)/.test(n.t)));
   return{lowq,glared,...A,lets,by,miss,extra,pairs,allp,yud,H,txt,brk,lowres,blurry:lets.filter(e=>e.soft).length,sp:txtSp,inkBefore:inkBefore||(lets[0]?.p<.12&&lets[0].x1-lets[0].x0>H*1.2),inkAfter:inkAfter||(lets.at(-1)?.p<.12&&lets.at(-1).x1-lets.at(-1).x0>H*1.2)}}
 // הכנת תמונה: כיוון, יישור, הפרדה לאותיות
 function prepare(g,w,h,cls,fixed){let best=null;const b0=toBin(g,w,h);for(const mul of[1]){if(best&&best.sc>.72)break;for(const k of fixed?[0]:[0,1,3,2]){const[b,W,Hh]=rot90(b0,w,h,k);let L=layout(b,W,Hh);if(mul>1)L=layout(b,W,Hh,Math.round(L.H*mul));let s=0,n=0;for(const l of L.lines){for(const a of l.atoms){if(a.part||a.p.length<L.H*L.H*.15||n>160)continue;const p=cls(feat([a],W,L.H,l.roof((a.x0+a.x1)/2)));let m=0;for(let q=0;q<27;q++)m=Math.max(m,p[q]);s+=m*(p[27]<.5?1:0);n++}}
